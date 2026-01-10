@@ -6,7 +6,7 @@ import os
 from typing import Generator
 from contextlib import contextmanager
 
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, Session
 from sqlalchemy.pool import QueuePool
 
@@ -49,14 +49,14 @@ def get_db() -> Generator[Session, None, None]:
     db = SessionLocal()
     try:
         yield db
-    finally:
-        db. close()
+    finally: 
+        db.close()
 
 
 @contextmanager
 def get_db_context() -> Generator[Session, None, None]:
     """
-    Context manager for database sessions outside FastAPI.
+    Context manager for database sessions outside FastAPI. 
     
     Usage:
         with get_db_context() as db:
@@ -68,17 +68,8 @@ def get_db_context() -> Generator[Session, None, None]:
     db = SessionLocal()
     try:
         yield db
-    except Exception: 
+    except Exception:  
         db.rollback()
         raise
     finally:
         db.close()
-
-
-# Event listener to enable pgvector extension on new connections
-@event.listens_for(engine, "connect")
-def receive_connect(dbapi_conn, connection_record):
-    """Ensure pgvector extension is available on connection."""
-    with dbapi_conn.cursor() as cursor:
-        cursor.execute("CREATE EXTENSION IF NOT EXISTS vector")
-        dbapi_conn.commit()

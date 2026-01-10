@@ -9,18 +9,10 @@ from fastapi import (
     HTTPException,
     Query,
     status,
-    )
+)
 from fastapi.middleware.cors import CORSMiddleware
 import uvicorn
 
-'''
-from services.image_bg import remove_background
-from services.color_extraction import extract_dominant_colors, ColorExtractionError
-from services.style_clip import predict_style
-from services.storage import S3StorageService
-from services.ml_pipeline import process_image_pipeline, MLProcessingError
-from services.embedding import get_text_embedding, EmbeddingError
-'''
 from datetime import datetime, timezone
 from sqlalchemy import select, and_, func
 from sqlalchemy.orm import Session
@@ -44,10 +36,6 @@ from schemas import (
 )
 from models import Base, WardrobeItem
 
-from database import get_db
-from pathlib import Path
-import tempfile
-
 app = FastAPI(
     title="Wardrobe Organizer API",
     description="ML-powered clothing organization with semantic search",
@@ -55,11 +43,12 @@ app = FastAPI(
     docs_url="/docs",
     redoc_url="/redoc",
 )
+
 ALLOWED_ORIGINS = os.getenv("ALLOWED_ORIGINS", "*").split(",")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=ALLOWED_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -88,10 +77,21 @@ def health_check():
     )
 
 
+@app.post(
+    "/items",
+    response_model=ItemCreateResponse,
+    status_code=status.HTTP_201_CREATED,
+    tags=["Items"],
+    responses={
+        400: {"model": ErrorResponse},
+        401: {"model": ErrorResponse},
+        413: {"model": ErrorResponse},
+    },
+)
 async def create_item(
-    image: UploadFile,
-    user_id: CurrentUser,
-    db: DbSession,
+    image: UploadFile = File(... , description="Clothing image to upload"),
+    user_id: CurrentUser = Depends(get_current_user),
+    db: DbSession = Depends(get_db),
 ):
     """
     Upload a new clothing item with automatic ML processing.
@@ -107,7 +107,7 @@ async def create_item(
     Max size: 10MB
     """
     # Validate content type
-    if image.content_type not in ALLOWED_CONTENT_TYPES: 
+    if image.content_type not in ALLOWED_CONTENT_TYPES:  
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Invalid file type. Allowed: {', '.join(ALLOWED_CONTENT_TYPES)}",
@@ -133,7 +133,7 @@ async def create_item(
     try:
         # Process image through ML pipeline
         result = process_image_pipeline(img_bytes)
-    except MLProcessingError as e: 
+    except MLProcessingError as e:  
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Image processing failed: {str(e)}",
@@ -157,7 +157,7 @@ async def create_item(
         )
         
         processed_url = storage.upload_bytes(
-            result. processed_image_bytes,
+            result.processed_image_bytes,
             user_id=user_id,
             file_extension=".png",
             content_type="image/png",
@@ -191,7 +191,7 @@ async def create_item(
         db.commit()
         db.refresh(item)
         
-        return ItemCreateResponse.model_validate(item)
+        return ItemCreateResponse. model_validate(item)
         
     except Exception as e:
         db.rollback()
@@ -200,7 +200,7 @@ async def create_item(
         try:
             storage.delete_by_url(original_url)
             storage.delete_by_url(processed_url)
-        except Exception: 
+        except Exception:  
             pass  # Best effort cleanup
         
         raise HTTPException(
@@ -215,7 +215,7 @@ async def create_item(
     tags=["Items"],
     responses={
         401: {"model": ErrorResponse},
-        404: {"model":  ErrorResponse},
+        404: {"model": ErrorResponse},
     },
 )
 def delete_item(
@@ -233,7 +233,7 @@ def delete_item(
     
     if not item or item.user_id != user_id:
         raise HTTPException(
-            status_code=status. HTTP_404_NOT_FOUND,
+            status_code=status.HTTP_404_NOT_FOUND,
             detail="Item not found",
         )
     
@@ -241,7 +241,7 @@ def delete_item(
     original_url = item.image_url
     processed_url = item.processed_image_url
     
-    try: 
+    try:  
         # Delete from database
         db.delete(item)
         db.commit()
@@ -288,28 +288,28 @@ def search_items(
     Search wardrobe items with optional filters and semantic search.
     
     Filters:
-    - item_type: Clothing type (e.g., 'shirt', 'pants')
+    - item_type:  Clothing type (e.g., 'shirt', 'pants')
     - color: Color filter (e.g., 'blue', 'red')
     - style: Style tag (e.g., 'casual', 'formal')
     - season: Season tag (e.g., 'summer', 'winter')
-    - q: Semantic text query (e.g., "blue summer dress")
+    - q:  Semantic text query (e.g., "blue summer dress")
     
-    When semantic query is provided, results are ranked by similarity. 
+    When semantic query is provided, results are ranked by similarity.  
     """
     # Build filters
     filters = [WardrobeItem.user_id == user_id]
     
-    if item_type: 
+    if item_type:  
         filters.append(WardrobeItem.type == item_type. lower())
     
     if color:
-        filters.append(WardrobeItem.colors.contains([color.lower()]))
+        filters.append(WardrobeItem.colors.contains([color. lower()]))
     
     if style:
-        filters.append(WardrobeItem.style_tags. contains([style.lower()]))
+        filters.append(WardrobeItem.style_tags.contains([style.lower()]))
     
-    if season:
-        filters.append(WardrobeItem.season_tags.contains([season.lower()]))
+    if season: 
+        filters.append(WardrobeItem.season_tags. contains([season.lower()]))
     
     # Base query with filters
     stmt = select(WardrobeItem).where(and_(*filters))
@@ -330,7 +330,7 @@ def search_items(
         stmt = stmt.order_by(WardrobeItem.created_at.desc()).limit(limit)
     
     # Execute query
-    items = db. execute(stmt).scalars().all()
+    items = db.execute(stmt).scalars().all()
     
     return SearchResponse(
         items=[ItemResponse.model_validate(i) for i in items],
@@ -357,7 +357,7 @@ def get_user_stats(
     type_counts = db.execute(
         select(WardrobeItem.type, func.count(WardrobeItem.id))
         .where(WardrobeItem.user_id == user_id)
-        .group_by(WardrobeItem.type)
+        .group_by(WardrobeItem. type)
     ).all()
     
     return {
@@ -366,5 +366,5 @@ def get_user_stats(
     }
 
 
-if __name__ == "__main__":
+if __name__ == "__main__": 
     uvicorn.run(app, host="0.0.0.0", port=8000, reload=True)

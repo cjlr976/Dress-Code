@@ -16,3 +16,5 @@ torch
 torchvision
 transformers
 sentencepiece
+psycopg_c
+psycopg_binary
