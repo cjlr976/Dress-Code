@@ -1,7 +1,15 @@
 import os
 from typing import Optional, Annotated
 
-from fastapi import FastAPI, UploadFile, File, Depends, HTTPException
+from fastapi import (
+    FastAPI, 
+    UploadFile, 
+    File, 
+    Depends, 
+    HTTPException,
+    Query,
+    status,
+    )
 from fastapi.middleware.cors import CORSMiddleware
 import uvicorn
 
@@ -13,6 +21,29 @@ from services.storage import S3StorageService
 from services.ml_pipeline import process_image_pipeline, MLProcessingError
 from services.embedding import get_text_embedding, EmbeddingError
 '''
+from datetime import datetime, timezone
+from sqlalchemy import select, and_, func
+from sqlalchemy.orm import Session
+from database import get_db
+from services.storage import S3StorageService
+from services.ml_pipeline import process_image_pipeline, MLProcessingError
+from services.embedding import get_text_embedding, EmbeddingError
+from auth import get_current_user
+
+# Dependency injection
+DbSession = Annotated[Session, Depends(get_db)]
+CurrentUser = Annotated[str, Depends(get_current_user)]
+
+from schemas import (
+    ItemResponse,
+    ItemCreateResponse,
+    ItemListResponse,
+    SearchResponse,
+    HealthResponse,
+    ErrorResponse,
+)
+from models import Base, WardrobeItem
+
 from database import get_db
 from pathlib import Path
 import tempfile
