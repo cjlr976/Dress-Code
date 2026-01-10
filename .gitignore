@@ -17,6 +17,9 @@ __pycache__/
 # --------------------
 .env
 .env.*
+!.env.example
+!backend/.env.example
+!frontend/.env.example
 
 # --------------------
 # Node / React
