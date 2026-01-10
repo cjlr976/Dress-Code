@@ -7,7 +7,7 @@ from typing import Optional
 from io import BytesIO
 
 import boto3
-from botocore. exceptions import ClientError
+from botocore.exceptions import ClientError
 
 
 class S3StorageService: 
@@ -18,7 +18,7 @@ class S3StorageService:
         if not self.bucket:
             raise ValueError("AWS_S3_BUCKET environment variable not set")
         
-        self. s3_client = boto3.client(
+        self.s3_client = boto3.client(
             's3',
             aws_access_key_id=os.getenv("AWS_ACCESS_KEY_ID"),
             aws_secret_access_key=os.getenv("AWS_SECRET_ACCESS_KEY"),
@@ -38,7 +38,7 @@ class S3StorageService:
         Args:
             data: Image bytes
             user_id: User ID for organizing files
-            file_extension: File extension (e.g., '. jpg', '.png')
+            file_extension: File extension (e.g., '.jpg', '.png')
             content_type: MIME type
             
         Returns:
@@ -74,10 +74,10 @@ class S3StorageService:
         """
         try:
             # Extract key from URL (handles both formats)
-            if ". s3." in url:
+            if ".s3." in url:
                 key = url.split(".amazonaws.com/", 1)[1]
             else:
-                key = url. split(f"{self.bucket}.s3.amazonaws.com/", 1)[1]
+                key = url.split(f"{self.bucket}.s3.amazonaws.com/", 1)[1]
             
             self.s3_client.delete_object(Bucket=self.bucket, Key=key)
         except Exception as e:

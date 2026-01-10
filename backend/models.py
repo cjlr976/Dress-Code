@@ -8,7 +8,7 @@ from typing import List, Optional
 
 from sqlalchemy import Column, String, DateTime, ARRAY, Text, Index
 from sqlalchemy.orm import DeclarativeBase
-from pgvector. sqlalchemy import Vector
+from pgvector.sqlalchemy import Vector
 
 
 class Base(DeclarativeBase):
@@ -29,6 +29,7 @@ class WardrobeItem(Base):
         id:  Unique identifier (UUID)
         user_id: Firebase user ID
         type:  Clothing type (e.g., 'shirt', 'pants', 'dress')
+        brand: Brand or label for the garment
         colors: List of detected colors
         style_tags: Style classifications (e.g., 'casual', 'formal')
         season_tags:  Seasonal appropriateness (e.g., 'summer', 'winter')
@@ -52,6 +53,7 @@ class WardrobeItem(Base):
     
     # Attributes (stored lowercase for case-insensitive search)
     type = Column(String(50), index=True)
+    brand = Column(String(80), index=True)
     colors = Column(ARRAY(String(30)))
     style_tags = Column(ARRAY(String(50)))
     season_tags = Column(ARRAY(String(20)))

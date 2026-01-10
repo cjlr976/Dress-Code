@@ -13,6 +13,7 @@ class ItemResponse(BaseModel):
     
     id: str
     type: Optional[str] = None
+    brand: Optional[str] = None
     colors: Optional[List[str]] = None
     style_tags: Optional[List[str]] = None
     season_tags: Optional[List[str]] = None
@@ -36,12 +37,13 @@ class SearchRequest(BaseModel):
     """Request schema for semantic search."""
     query: Optional[str] = Field(None, description="Semantic text query")
     item_type: Optional[str] = Field(None, max_length=50)
+    brand: Optional[str] = Field(None, max_length=80)
     color: Optional[str] = Field(None, max_length=30)
     style:  Optional[str] = Field(None, max_length=50)
     season: Optional[str] = Field(None, max_length=20)
     limit: int = Field(50, ge=1, le=100, description="Maximum results to return")
     
-    @field_validator('item_type', 'color', 'style', 'season')
+    @field_validator('item_type', 'brand', 'color', 'style', 'season')
     @classmethod
     def lowercase_strings(cls, v:  Optional[str]) -> Optional[str]:
         """Convert filter strings to lowercase."""

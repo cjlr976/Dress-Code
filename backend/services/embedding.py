@@ -49,7 +49,7 @@ def get_text_embedding(text: str) -> np.ndarray:
         inputs = _tokenizer([text], padding=True, return_tensors="pt")
         
         with torch.no_grad():
-            text_features = _text_model. get_text_features(**inputs)
+            text_features = _text_model.get_text_features(**inputs)
             embedding = text_features.squeeze().numpy()  # Shape: (512,)
         
         # Pad to 2048 dimensions to match ResNet

@@ -5,7 +5,8 @@ from fastapi import (
     FastAPI, 
     UploadFile, 
     File, 
-    Depends, 
+    Depends,
+    Form,
     HTTPException,
     Query,
     status,
@@ -64,6 +65,13 @@ ALLOWED_CONTENT_TYPES = {
 }
 
 
+def _parse_csv_tags(raw: Optional[str]) -> list[str]:
+    """Convert comma-separated form values into a lowercase list."""
+    if not raw:
+        return []
+    return [part.strip().lower() for part in raw.split(",") if part.strip()]
+
+
 @app.get(
     "/health",
     response_model=HealthResponse,
@@ -90,6 +98,11 @@ def health_check():
 )
 async def create_item(
     image: UploadFile = File(... , description="Clothing image to upload"),
+    category: Optional[str] = Form(None, description="Override clothing category/type"),
+    brand: Optional[str] = Form(None, description="Brand or label for the item"),
+    color_tags: Optional[str] = Form(None, description="Comma-separated colors"),
+    style_tags: Optional[str] = Form(None, description="Comma-separated styles"),
+    season_tags: Optional[str] = Form(None, description="Comma-separated seasons"),
     user_id: CurrentUser = Depends(get_current_user),
     db: DbSession = Depends(get_db),
 ):
@@ -152,7 +165,7 @@ async def create_item(
         original_url = storage.upload_bytes(
             img_bytes,
             user_id=user_id,
-            file_extension=". jpg",
+            file_extension=".jpg",
             content_type=image.content_type or "image/jpeg",
         )
         
@@ -173,25 +186,35 @@ async def create_item(
     colors_lower = [c.lower() for c in (result.colors or [])]
     style_lower = [s.lower() for s in (result.style_tags or [])]
     season_lower = [s.lower() for s in (result.season_tags or [])]
+    user_colors = _parse_csv_tags(color_tags)
+    user_styles = _parse_csv_tags(style_tags)
+    user_seasons = _parse_csv_tags(season_tags)
+    brand_value = brand.strip().lower() if brand else None
+    type_value = category.strip().lower() if category else ((result.type or "").lower() if result.type else None)
+
+    colors_lower = sorted(set(colors_lower + user_colors))
+    style_lower = sorted(set(style_lower + user_styles))
+    season_lower = sorted(set(season_lower + user_seasons))
     
     try:
         # Create database record
         item = WardrobeItem(
             user_id=user_id,
-            type=(result.type or "").lower() if result.type else None,
+            type=type_value,
+            brand=brand_value,
             colors=colors_lower,
             style_tags=style_lower,
             season_tags=season_lower,
             image_url=original_url,
             processed_image_url=processed_url,
-            embedding=result.embedding. tolist(),  # Convert numpy to list
+            embedding=result.embedding.tolist(),  # Convert numpy to list
         )
         
         db.add(item)
         db.commit()
         db.refresh(item)
         
-        return ItemCreateResponse. model_validate(item)
+        return ItemCreateResponse.model_validate(item)
         
     except Exception as e:
         db.rollback()
@@ -250,7 +273,7 @@ def delete_item(
         try:
             storage = S3StorageService()
             if original_url:
-                storage. delete_by_url(original_url)
+                storage.delete_by_url(original_url)
             if processed_url:
                 storage.delete_by_url(processed_url)
         except Exception as e:
@@ -279,6 +302,7 @@ def search_items(
     db: DbSession,
     q: Optional[str] = Query(None, description="Semantic text query"),
     item_type: Optional[str] = Query(None, max_length=50),
+    brand: Optional[str] = Query(None, max_length=80),
     color: Optional[str] = Query(None, max_length=30),
     style: Optional[str] = Query(None, max_length=50),
     season: Optional[str] = Query(None, max_length=20),
@@ -300,16 +324,19 @@ def search_items(
     filters = [WardrobeItem.user_id == user_id]
     
     if item_type:  
-        filters.append(WardrobeItem.type == item_type. lower())
+        filters.append(WardrobeItem.type == item_type.lower())
+    
+    if brand:
+        filters.append(WardrobeItem.brand == brand.lower())
     
     if color:
-        filters.append(WardrobeItem.colors.contains([color. lower()]))
+        filters.append(WardrobeItem.colors.contains([color.lower()]))
     
     if style:
         filters.append(WardrobeItem.style_tags.contains([style.lower()]))
     
     if season: 
-        filters.append(WardrobeItem.season_tags. contains([season.lower()]))
+        filters.append(WardrobeItem.season_tags.contains([season.lower()]))
     
     # Base query with filters
     stmt = select(WardrobeItem).where(and_(*filters))
@@ -319,7 +346,7 @@ def search_items(
         try:
             query_embedding = get_text_embedding(q)
             stmt = stmt.order_by(
-                WardrobeItem.embedding.cosine_distance(query_embedding. tolist())
+                WardrobeItem.embedding.cosine_distance(query_embedding.tolist())
             ).limit(limit)
         except EmbeddingError as e:
             print(f"Embedding error: {e}")
@@ -357,7 +384,7 @@ def get_user_stats(
     type_counts = db.execute(
         select(WardrobeItem.type, func.count(WardrobeItem.id))
         .where(WardrobeItem.user_id == user_id)
-        .group_by(WardrobeItem. type)
+        .group_by(WardrobeItem.type)
     ).all()
     
     return {

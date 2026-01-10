@@ -54,7 +54,7 @@ def _init_models():
         # Remove final classification layer to get features
         _resnet_model = torch.nn.Sequential(*list(_resnet_model.children())[:-1])
         
-        _resnet_transform = transforms. Compose([
+        _resnet_transform = transforms.Compose([
             transforms.Resize((224, 224)),
             transforms.ToTensor(),
             transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
@@ -85,7 +85,7 @@ def process_image_pipeline(image_bytes: bytes) -> MLProcessingResult:
         
         # 1. Remove background
         output_bytes = remove(image_bytes)
-        output_image = Image.open(io. BytesIO(output_bytes)).convert("RGB")
+        output_image = Image.open(io.BytesIO(output_bytes)).convert("RGB")
         
         # 2. Extract ResNet features
         resnet_input = _resnet_transform(output_image).unsqueeze(0)
